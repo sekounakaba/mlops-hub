@@ -1,0 +1,394 @@
+# ──────────────────────────────────────────────
+# MLOps Hub - Helm Chart Values
+# © 2024 Sekouna KABA - DataSphere Innovation
+# ──────────────────────────────────────────────
+
+# Global settings
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+  namespace: mlops
+
+# API Gateway (FastAPI)
+apiGateway:
+  enabled: true
+  replicaCount: 2
+
+  image:
+    repository: datasphereinnovation/mlops-hub-api
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 8000
+    targetPort: 8000
+
+  ingress:
+    enabled: false
+    className: nginx
+    annotations: {}
+    hosts:
+      - host: mlops-hub.local
+        paths:
+          - path: /
+            pathType: Prefix
+    tls: []
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+
+  env:
+    - name: APP_ENV
+      value: "production"
+    - name: LOG_LEVEL
+      value: "INFO"
+    - name: AUTO_RETRAIN_ENABLED
+      value: "true"
+
+  # Readiness and liveness probes
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: 8000
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+  readinessProbe:
+    httpGet:
+      path: /ready
+      port: 8000
+    initialDelaySeconds: 10
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# MLflow
+mlflow:
+  enabled: true
+  replicaCount: 1
+
+  image:
+    repository: ghcr.io/mlflow/mlflow
+    tag: "v2.17.0"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 5000
+
+  tracking:
+    backendStoreUri: "postgresql://mlops:mlops_secret@postgresql:5432/mlops_hub"
+    defaultArtifactRoot: "s3://mlflow-artifacts/"
+    artifactRoot: "s3://mlflow-artifacts/"
+
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: ""
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+
+  env: []
+
+# Feast Feature Store
+feast:
+  enabled: true
+  replicaCount: 1
+
+  image:
+    repository: feastdev/feature-server
+    tag: "latest"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 6566
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  config:
+    onlineStore:
+      type: redis
+      host: redis-master
+      port: 6379
+    offlineStore:
+      type: file
+      location: "/data/feast"
+    project: mlops_hub
+
+  env: []
+
+# PostgreSQL
+postgresql:
+  enabled: true
+  auth:
+    username: mlops
+    password: mlops_secret
+    database: mlops_hub
+  primary:
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+    persistence:
+      enabled: true
+      size: 20Gi
+      storageClass: ""
+
+# Redis
+redis:
+  enabled: true
+  auth:
+    enabled: false
+  master:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+    persistence:
+      enabled: true
+      size: 5Gi
+      storageClass: ""
+
+# MinIO (S3-compatible storage)
+minio:
+  enabled: true
+  replicaCount: 1
+
+  image:
+    repository: minio/minio
+    tag: "latest"
+    pullPolicy: IfNotPresent
+
+  mode: standalone
+
+  persistence:
+    enabled: true
+    size: 50Gi
+    storageClass: ""
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+
+  rootUser: minioadmin
+  rootPassword: minioadmin123
+
+  buckets:
+    - name: mlflow-artifacts
+      policy: none
+      purge: false
+    - name: feast-offline
+      policy: none
+      purge: false
+    - name: feature-data
+      policy: none
+      purge: false
+    - name: pipeline-data
+      policy: none
+      purge: false
+
+  consoleService:
+    type: ClusterIP
+    port: 9001
+
+  service:
+    type: ClusterIP
+    port: 9000
+
+# Prometheus
+prometheus:
+  enabled: true
+  server:
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+    persistentVolume:
+      enabled: true
+      size: 20Gi
+      storageClass: ""
+    retention: "30d"
+
+  alertmanager:
+    enabled: true
+
+  pushgateway:
+    enabled: false
+
+  serverFiles:
+    prometheus.yml:
+      scrape_configs:
+        - job_name: "mlops-hub-api"
+          kubernetes_sd_configs:
+            - role: pod
+          relabel_configs:
+            - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+              action: keep
+              regex: true
+            - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_port]
+              action: replace
+              target_label: __address__
+              regex: (.+)
+              replacement: $1:$2
+
+        - job_name: "mlops-hub-metrics"
+          static_configs:
+            - targets: ["api-gateway:8000"]
+
+# Grafana
+grafana:
+  enabled: true
+  adminUser: admin
+  adminPassword: admin123
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  persistence:
+    enabled: true
+    size: 5Gi
+    storageClass: ""
+
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          url: http://prometheus-server:80
+          access: proxy
+          isDefault: true
+          editable: false
+
+  dashboardProviders:
+    dashboardproviders.yaml:
+      apiVersion: 1
+      providers:
+        - name: "default"
+          orgId: 1
+          folder: ""
+          type: file
+          disableDeletion: false
+          editable: true
+          updateIntervalSeconds: 30
+          options:
+            path: /var/lib/grafana/dashboards
+
+  dashboards:
+    default:
+      mlops-model-performance:
+        gnetId: ""
+        revision: 1
+        datasource: Prometheus
+
+# Drift Detection
+driftDetection:
+  enabled: true
+  schedule: "*/30 * * * *"
+  psiThreshold: 0.1
+  psiWarning: 0.25
+  klThreshold: 0.1
+  ksThreshold: 0.05
+  chi2Threshold: 0.05
+  autoRetrain: true
+
+# Monitoring
+monitoring:
+  enabled: true
+  windowSize: 10000
+  aggregationWindowSeconds: 60
+  backgroundMonitoringInterval: 30
+
+# Alerting
+alerting:
+  slack:
+    webhookUrl: ""
+    channel: "#mlops-alerts"
+  pagerDuty:
+    routingKey: ""
+  email:
+    to: ""
+    from: ""
+    smtpHost: ""
+    smtpPort: 587
+
+# RBAC
+rbac:
+  create: true
+  serviceAccount:
+    create: true
+    name: mlops-hub-sa
+
+# Service account for pipeline runner
+pipelineRunner:
+  serviceAccount:
+    name: mlops-pipeline-runner
+    create: true
+
+# Network Policies
+networkPolicy:
+  enabled: false
+
+# Pod Security
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  capabilities:
+    drop:
+      - ALL

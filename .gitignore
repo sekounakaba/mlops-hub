@@ -1,0 +1,95 @@
+# ──────────────────────────────────────────────
+# MLOps Hub - Git Ignore
+# © 2024 Sekouna KABA - DataSphere Innovation
+# ──────────────────────────────────────────────
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+env.bak/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Data
+data/
+*.csv
+*.parquet
+*.avro
+*.jsonl
+
+# MLflow
+mlruns/
+mlartifacts/
+
+# Feast
+feature_store/feature_store.db
+feature_store/registry.db
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Docker
+docker-compose.override.yml
+
+# Kubernetes
+*.kubeconfig
+kubeconfig
+
+# Secrets
+secrets/
+*.pem
+*.key
+*.crt
+*.p12
+
+# Logs
+logs/
+*.log
+
+# Prometheus
+prometheus_data/
+
+# Grafana
+grafana_data/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Coverage
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+
+# pytest
+.pytest_cache/
+
+# mypy
+.mypy_cache/
+.dmypy.json

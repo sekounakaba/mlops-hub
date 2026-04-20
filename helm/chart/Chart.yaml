@@ -1,0 +1,51 @@
+apiVersion: v2
+name: mlops-hub
+description: >-
+  MLOps Hub - Plateforme MLOps Bout-en-Bout.
+  End-to-end ML platform with Feature Store, Model Registry, Training Pipelines,
+  Drift Detection, and Monitoring.
+
+  Developed by Sekouna KABA - DataSphere Innovation (https://datasphereinnovation.fr)
+
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+
+keywords:
+  - mlops
+  - machine-learning
+  - feature-store
+  - model-registry
+  - drift-detection
+  - kubeflow
+  - mlflow
+  - feast
+  - monitoring
+  - kubernetes
+
+home: https://datasphereinnovation.fr
+sources:
+  - https://github.com/datasphereinnovation/mlops-hub
+
+maintainers:
+  - name: Sekouna KABA
+    email: contact@datasphereinnovation.fr
+    url: https://datasphereinnovation.fr
+
+dependencies:
+  - name: postgresql
+    version: "16.x.x"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: postgresql.enabled
+  - name: redis
+    version: "18.x.x"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: redis.enabled
+  - name: prometheus
+    version: "25.x.x"
+    repository: "https://prometheus-community.github.io/helm-charts"
+    condition: prometheus.enabled
+  - name: grafana
+    version: "8.x.x"
+    repository: "https://grafana.github.io/helm-charts"
+    condition: grafana.enabled
